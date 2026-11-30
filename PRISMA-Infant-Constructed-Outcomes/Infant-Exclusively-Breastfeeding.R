@@ -561,7 +561,7 @@ mat_ebf$BRSTFEED_EXCL_FAORRES[!(mat_ebf$BRSTFEED_EXCL_FAORRES %in% c(1,0))] <- N
 # Function to calculate EBF status and which TYPE_VISIT breaks EBF
 calculate_ebf <- function(data, visit_range, new_colname, new_visits_colname) {
   data %>%
-    filter(TYPE_VISIT %in% visit_range) %>%
+    filter(TYPE_VISIT %in% visit_range) %>% #This exludes unplanned visits that were assigned a visit type of 7.5, 8.5, etc. Was this purposeful? 
     group_by(MOMID, PREGID, INFANTID, SITE) %>%
     summarise(
       non_missing = sum(!is.na(BRSTFEED_EXCL_FAORRES)),
