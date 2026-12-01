@@ -1513,7 +1513,6 @@ zik <- mat_enroll %>%
   # merge in mnh07 for specimen collection date
   left_join(mnh07 %>% select(SITE, MOMID, PREGID, TYPE_VISIT, VISIT_DATE, M07_MAT_SPEC_COLLECT_DAT), 
             by = c("SITE", "MOMID", "PREGID", "TYPE_VISIT", "VISIT_DATE")) %>% 
-  ##***ZCD Expansion filter applied***----
 filter(ZCD_EXPANSION==1) %>% 
   # Was test performed?
   mutate(ZIK_IGM_PERF = case_when(M08_ZCD_LBPERF_1 ==1 ~ 1,
@@ -2043,28 +2042,35 @@ chk_labels <- chk_export_anc %>%
     CHK_POSITIVE_EVER_PP_LABEL = factor(CHK_POSITIVE_EVER_PP,levels = c(1, 0, 77),
                                         labels = c("Chikungunya ever during postpartum", "Chikungunya never during postpartum", "NA/no test performed"))
   ) %>% 
-  mutate(CHK_POSITIVE_EVER_PREG_CAT_LABEL = case_when(CHK_IGM_POSITIVE_ENROLL !=1 & CHK_IGM_INCIDENT!=1 & CHK_IGM_UNKNOWN_BASELINE==1 & CHK_IGG_UNKNOWN_BASELINE != 1 ~ "IgM+ with unknown baseline",
-                                                      CHK_IGM_POSITIVE_ENROLL !=1 & CHK_IGM_INCIDENT!=1 & CHK_IGM_UNKNOWN_BASELINE==1 & CHK_IGG_UNKNOWN_BASELINE == 1 ~ "IgM+ & IgG+ with unknown baseline",
-                                                      CHK_IGG_POSITIVE_ENROLL !=1 & CHK_IGG_INCIDENT!=1 & CHK_IGG_UNKNOWN_BASELINE==1 & CHK_IGM_UNKNOWN_BASELINE != 1 ~ "IgG+ with unknown baseline",
-                                                      CHK_IGM_POSITIVE_ENROLL ==1 & CHK_IGM_INCIDENT!=1 & CHK_IGM_UNKNOWN_BASELINE!=1 & CHK_IGG_POSITIVE_ENROLL != 1 ~ "Baseline IgM+",
-                                                      CHK_IGM_POSITIVE_ENROLL !=1 & CHK_IGM_INCIDENT==1 & CHK_IGM_UNKNOWN_BASELINE!=1 & CHK_IGG_INCIDENT != 1 ~ "Incident IgM+",
-                                                      CHK_IGG_POSITIVE_ENROLL ==1 & CHK_IGG_INCIDENT!=1 & CHK_IGG_UNKNOWN_BASELINE!=1 & CHK_IGM_POSITIVE_ENROLL != 1 & CHK_IGM_INCIDENT != 1 & CHK_IGM_UNKNOWN_BASELINE != 1 ~ "Baseline IgG+",
-                                                      CHK_IGM_POSITIVE_ENROLL ==1 & CHK_IGM_INCIDENT!=1 & CHK_IGM_UNKNOWN_BASELINE!=1 & CHK_IGG_POSITIVE_ENROLL == 1 ~ "Baseline IgM+ & IgG+",
-                                                      CHK_IGG_POSITIVE_ENROLL !=1 & CHK_IGG_INCIDENT==1 & CHK_IGG_UNKNOWN_BASELINE!=1 & CHK_IGM_INCIDENT != 1 & CHK_IGM_UNKNOWN_BASELINE !=1 & CHK_IGM_POSITIVE_ENROLL !=1 ~ "Incident IgG+",
-                                                      CHK_IGM_POSITIVE_ENROLL !=1 & CHK_IGM_INCIDENT==1 & CHK_IGM_UNKNOWN_BASELINE!=1 & CHK_IGG_INCIDENT == 1 ~ "Incident IgM+ & IgG+",
-                                                      
-                                                      
-                                                      TRUE ~ NA
+  mutate(
+    CHK_POSITIVE_EVER_PREG_CAT_LABEL = case_when(
+                                                    CHK_IGM_POSITIVE_ENROLL ==1 & CHK_IGM_INCIDENT!=1 & CHK_IGM_UNKNOWN_BASELINE!=1 & CHK_IGG_POSITIVE_ENROLL != 1 ~ "Baseline IgM+", #1
+                                                    CHK_IGM_POSITIVE_ENROLL !=1 & CHK_IGM_INCIDENT==1 & CHK_IGM_UNKNOWN_BASELINE!=1 & CHK_IGG_INCIDENT != 1 ~ "Incident IgM+", #4
+                                                    CHK_IGG_POSITIVE_ENROLL ==1 & CHK_IGG_INCIDENT!=1 & CHK_IGG_UNKNOWN_BASELINE!=1 & CHK_IGM_POSITIVE_ENROLL != 1 & CHK_IGM_INCIDENT != 1 & CHK_IGM_UNKNOWN_BASELINE != 1 ~ "Baseline IgG+", #2
+                                                    CHK_IGM_POSITIVE_ENROLL ==1 & CHK_IGM_INCIDENT!=1 & CHK_IGM_UNKNOWN_BASELINE!=1 & CHK_IGG_POSITIVE_ENROLL == 1 ~ "Baseline IgM+ & IgG+", #3
+                                                    CHK_IGG_POSITIVE_ENROLL !=1 & CHK_IGG_INCIDENT==1 & CHK_IGG_UNKNOWN_BASELINE!=1 & CHK_IGM_INCIDENT != 1 & CHK_IGM_UNKNOWN_BASELINE !=1 & CHK_IGM_POSITIVE_ENROLL !=1 ~ "Incident IgG+", #5
+                                                    CHK_IGM_POSITIVE_ENROLL !=1 & CHK_IGM_INCIDENT==1 & CHK_IGM_UNKNOWN_BASELINE!=1 & CHK_IGG_INCIDENT == 1 ~ "Incident IgM+ & IgG+", #6
+                                                    CHK_IGM_POSITIVE_ENROLL !=1 & CHK_IGM_INCIDENT!=1 & CHK_IGM_UNKNOWN_BASELINE==1 & CHK_IGG_UNKNOWN_BASELINE != 1 ~ "IgM+ with unknown baseline", #7
+                                                    CHK_IGG_POSITIVE_ENROLL !=1 & CHK_IGG_INCIDENT!=1 & CHK_IGG_UNKNOWN_BASELINE==1 & CHK_IGM_UNKNOWN_BASELINE != 1 ~ "IgG+ with unknown baseline", #8
+                                                    CHK_IGM_POSITIVE_ENROLL !=1 & CHK_IGM_INCIDENT!=1 & CHK_IGM_UNKNOWN_BASELINE==1 & CHK_IGG_UNKNOWN_BASELINE == 1 ~ "IgM+ & IgG+ with unknown baseline", #9
+                                                    TRUE ~ NA
   )) %>% 
-  mutate(CHK_POSITIVE_EVER_PREG_CAT = case_when(CHK_IGM_POSITIVE_ENROLL !=1 & CHK_IGM_INCIDENT!=1 & CHK_IGM_UNKNOWN_BASELINE==1 & CHK_IGG_UNKNOWN_BASELINE != 1 ~ 7,
-                                                CHK_IGM_POSITIVE_ENROLL !=1 & CHK_IGM_INCIDENT!=1 & CHK_IGM_UNKNOWN_BASELINE==1 & CHK_IGG_UNKNOWN_BASELINE == 1 ~ 9,
-                                                CHK_IGG_POSITIVE_ENROLL !=1 & CHK_IGG_INCIDENT!=1 & CHK_IGG_UNKNOWN_BASELINE==1 & CHK_IGM_UNKNOWN_BASELINE != 1 ~ 8,
-                                                CHK_IGM_POSITIVE_ENROLL ==1 & CHK_IGM_INCIDENT!=1 & CHK_IGM_UNKNOWN_BASELINE!=1 & CHK_IGG_POSITIVE_ENROLL != 1 ~ 1,
-                                                CHK_IGG_POSITIVE_ENROLL ==1 & CHK_IGG_INCIDENT!=1 & CHK_IGG_UNKNOWN_BASELINE!=1 & CHK_IGM_POSITIVE_ENROLL != 1 ~ 2,
-                                                CHK_IGM_POSITIVE_ENROLL ==1 & CHK_IGM_INCIDENT!=1 & CHK_IGM_UNKNOWN_BASELINE!=1 & CHK_IGG_POSITIVE_ENROLL == 1 ~ 3,
-                                                CHK_IGM_POSITIVE_ENROLL !=1 & CHK_IGM_INCIDENT==1 & CHK_IGM_UNKNOWN_BASELINE!=1 & CHK_IGG_INCIDENT != 1 ~ 4,
-                                                CHK_IGG_POSITIVE_ENROLL !=1 & CHK_IGG_INCIDENT==1 & CHK_IGG_UNKNOWN_BASELINE!=1 & CHK_IGM_INCIDENT != 1 ~ 5,
-                                                CHK_IGM_POSITIVE_ENROLL !=1 & CHK_IGM_INCIDENT==1 & CHK_IGM_UNKNOWN_BASELINE!=1 & CHK_IGG_INCIDENT == 1 ~ 6,
+  mutate(
+    CHK_POSITIVE_EVER_PREG_CAT       = case_when(
+                                                    CHK_IGM_POSITIVE_ENROLL ==1 & CHK_IGM_INCIDENT!=1 & CHK_IGM_UNKNOWN_BASELINE!=1 & CHK_IGG_POSITIVE_ENROLL != 1 ~ 1,
+                                                    CHK_IGM_POSITIVE_ENROLL !=1 & CHK_IGM_INCIDENT==1 & CHK_IGM_UNKNOWN_BASELINE!=1 & CHK_IGG_INCIDENT != 1 ~ 4,
+                                                    CHK_IGG_POSITIVE_ENROLL ==1 & CHK_IGG_INCIDENT!=1 & CHK_IGG_UNKNOWN_BASELINE!=1 & CHK_IGM_POSITIVE_ENROLL != 1 & CHK_IGM_INCIDENT != 1 & CHK_IGM_UNKNOWN_BASELINE != 1~ 2,
+                                                    CHK_IGM_POSITIVE_ENROLL ==1 & CHK_IGM_INCIDENT!=1 & CHK_IGM_UNKNOWN_BASELINE!=1 & CHK_IGG_POSITIVE_ENROLL == 1 ~ 3,
+                                                    CHK_IGG_POSITIVE_ENROLL !=1 & CHK_IGG_INCIDENT==1 & CHK_IGG_UNKNOWN_BASELINE!=1 & CHK_IGM_INCIDENT != 1 & CHK_IGM_UNKNOWN_BASELINE !=1 & CHK_IGM_POSITIVE_ENROLL !=1 ~ 5,
+                                                    CHK_IGM_POSITIVE_ENROLL !=1 & CHK_IGM_INCIDENT==1 & CHK_IGM_UNKNOWN_BASELINE!=1 & CHK_IGG_INCIDENT == 1 ~ 6,
+                                                    CHK_IGM_POSITIVE_ENROLL !=1 & CHK_IGM_INCIDENT!=1 & CHK_IGM_UNKNOWN_BASELINE==1 & CHK_IGG_UNKNOWN_BASELINE != 1 ~ 7,
+                                                    CHK_IGG_POSITIVE_ENROLL !=1 & CHK_IGG_INCIDENT!=1 & CHK_IGG_UNKNOWN_BASELINE==1 & CHK_IGM_UNKNOWN_BASELINE != 1 ~ 8,
+                                                    CHK_IGM_POSITIVE_ENROLL !=1 & CHK_IGM_INCIDENT!=1 & CHK_IGM_UNKNOWN_BASELINE==1 & CHK_IGG_UNKNOWN_BASELINE == 1 ~ 9,
+                                                
+                                                
+                                                
+                                                
+                                                
                                                 
                                                 TRUE ~ NA
   )) %>% 
@@ -2346,22 +2352,22 @@ den_labels <- den_export_anc %>%
     DEN_POSITIVE_EVER_PP_LABEL = factor(DEN_POSITIVE_EVER_PP,levels = c(1, 0, 77),
                                         labels = c("dengue ever during postpartum", "dengue never during postpartum", "NA/no test performed"))
   ) %>% 
-  mutate(DEN_POSITIVE_EVER_PREG_CAT_LABEL = case_when(DEN_IGM_POSITIVE_ENROLL ==1 & DEN_IGM_INCIDENT!=1 & DEN_IGM_UNKNOWN_BASELINE!=1 & DEN_IGG_POSITIVE_ENROLL != 1 ~ "Baseline IgM+",
-                                                      DEN_IGM_POSITIVE_ENROLL !=1 & DEN_IGM_INCIDENT==1 & DEN_IGM_UNKNOWN_BASELINE!=1 & DEN_IGG_INCIDENT != 1 ~ "Incident IgM+",
-                                                      DEN_IGG_POSITIVE_ENROLL ==1 & DEN_IGG_INCIDENT!=1 & DEN_IGG_UNKNOWN_BASELINE!=1 & DEN_IGM_POSITIVE_ENROLL != 1 & DEN_IGM_INCIDENT != 1 & DEN_IGM_UNKNOWN_BASELINE != 1 ~ "Baseline IgG+",
-                                                      DEN_IGM_POSITIVE_ENROLL ==1 & DEN_IGM_INCIDENT!=1 & DEN_IGM_UNKNOWN_BASELINE!=1 & DEN_IGG_POSITIVE_ENROLL == 1 ~ "Baseline IgM+ & IgG+",
-                                                      DEN_IGG_POSITIVE_ENROLL !=1 & DEN_IGG_INCIDENT==1 & DEN_IGG_UNKNOWN_BASELINE!=1 & DEN_IGM_INCIDENT != 1 & DEN_IGM_UNKNOWN_BASELINE != 1 & DEN_IGM_POSITIVE_ENROLL != 1 ~ "Incident IgG+",
-                                                      DEN_IGM_POSITIVE_ENROLL !=1 & DEN_IGM_INCIDENT==1 & DEN_IGM_UNKNOWN_BASELINE!=1 & DEN_IGG_INCIDENT == 1 ~ "Incident IgM+ & IgG+",
-                                                      DEN_IGM_POSITIVE_ENROLL !=1 & DEN_IGM_INCIDENT!=1 & DEN_IGM_UNKNOWN_BASELINE==1 & DEN_IGG_UNKNOWN_BASELINE != 1 ~ "IgM+ with unknown baseline",
-                                                      DEN_IGG_POSITIVE_ENROLL !=1 & DEN_IGG_INCIDENT!=1 & DEN_IGG_UNKNOWN_BASELINE==1 & DEN_IGM_UNKNOWN_BASELINE != 1 ~ "IgG+ with unknown baseline",
-                                                      DEN_IGM_POSITIVE_ENROLL !=1 & DEN_IGM_INCIDENT!=1 & DEN_IGM_UNKNOWN_BASELINE==1 & DEN_IGG_UNKNOWN_BASELINE == 1 ~ "IgM+ & IgG+ with unknown baseline",
+  mutate(DEN_POSITIVE_EVER_PREG_CAT_LABEL = case_when(DEN_IGM_POSITIVE_ENROLL ==1 & DEN_IGM_INCIDENT!=1 & DEN_IGM_UNKNOWN_BASELINE!=1 & DEN_IGG_POSITIVE_ENROLL != 1 ~ "Baseline IgM+", #1
+                                                      DEN_IGM_POSITIVE_ENROLL !=1 & DEN_IGM_INCIDENT==1 & DEN_IGM_UNKNOWN_BASELINE!=1 & DEN_IGG_INCIDENT != 1 ~ "Incident IgM+", #4
+                                                      DEN_IGG_POSITIVE_ENROLL ==1 & DEN_IGG_INCIDENT!=1 & DEN_IGG_UNKNOWN_BASELINE!=1 & DEN_IGM_POSITIVE_ENROLL != 1 & DEN_IGM_INCIDENT != 1 & DEN_IGM_UNKNOWN_BASELINE != 1 ~ "Baseline IgG+", #2
+                                                      DEN_IGM_POSITIVE_ENROLL ==1 & DEN_IGM_INCIDENT!=1 & DEN_IGM_UNKNOWN_BASELINE!=1 & DEN_IGG_POSITIVE_ENROLL == 1 ~ "Baseline IgM+ & IgG+", #3
+                                                      DEN_IGG_POSITIVE_ENROLL !=1 & DEN_IGG_INCIDENT==1 & DEN_IGG_UNKNOWN_BASELINE!=1 & DEN_IGM_INCIDENT != 1 & DEN_IGM_UNKNOWN_BASELINE != 1 & DEN_IGM_POSITIVE_ENROLL != 1 ~ "Incident IgG+", #5
+                                                      DEN_IGM_POSITIVE_ENROLL !=1 & DEN_IGM_INCIDENT==1 & DEN_IGM_UNKNOWN_BASELINE!=1 & DEN_IGG_INCIDENT == 1 ~ "Incident IgM+ & IgG+", #6
+                                                      DEN_IGM_POSITIVE_ENROLL !=1 & DEN_IGM_INCIDENT!=1 & DEN_IGM_UNKNOWN_BASELINE==1 & DEN_IGG_UNKNOWN_BASELINE != 1 ~ "IgM+ with unknown baseline", #7
+                                                      DEN_IGG_POSITIVE_ENROLL !=1 & DEN_IGG_INCIDENT!=1 & DEN_IGG_UNKNOWN_BASELINE==1 & DEN_IGM_UNKNOWN_BASELINE != 1 ~ "IgG+ with unknown baseline", #8
+                                                      DEN_IGM_POSITIVE_ENROLL !=1 & DEN_IGM_INCIDENT!=1 & DEN_IGM_UNKNOWN_BASELINE==1 & DEN_IGG_UNKNOWN_BASELINE == 1 ~ "IgM+ & IgG+ with unknown baseline", #9
                                                       TRUE ~ NA
   )) %>% 
   mutate(DEN_POSITIVE_EVER_PREG_CAT = case_when(DEN_IGM_POSITIVE_ENROLL ==1 & DEN_IGM_INCIDENT!=1 & DEN_IGM_UNKNOWN_BASELINE!=1 & DEN_IGG_POSITIVE_ENROLL != 1 ~ 1,
-                                                DEN_IGG_POSITIVE_ENROLL ==1 & DEN_IGG_INCIDENT!=1 & DEN_IGG_UNKNOWN_BASELINE!=1 & DEN_IGM_POSITIVE_ENROLL != 1 ~ 2,
-                                                DEN_IGM_POSITIVE_ENROLL ==1 & DEN_IGM_INCIDENT!=1 & DEN_IGM_UNKNOWN_BASELINE!=1 & DEN_IGG_POSITIVE_ENROLL == 1 ~ 3,
                                                 DEN_IGM_POSITIVE_ENROLL !=1 & DEN_IGM_INCIDENT==1 & DEN_IGM_UNKNOWN_BASELINE!=1 & DEN_IGG_INCIDENT != 1 ~ 4,
-                                                DEN_IGG_POSITIVE_ENROLL !=1 & DEN_IGG_INCIDENT==1 & DEN_IGG_UNKNOWN_BASELINE!=1 & DEN_IGM_INCIDENT != 1 ~ 5,
+                                                DEN_IGG_POSITIVE_ENROLL ==1 & DEN_IGG_INCIDENT!=1 & DEN_IGG_UNKNOWN_BASELINE!=1 & DEN_IGM_POSITIVE_ENROLL != 1 & DEN_IGM_INCIDENT != 1 & DEN_IGM_UNKNOWN_BASELINE != 1 ~ 2,
+                                                DEN_IGM_POSITIVE_ENROLL ==1 & DEN_IGM_INCIDENT!=1 & DEN_IGM_UNKNOWN_BASELINE!=1 & DEN_IGG_POSITIVE_ENROLL == 1 ~ 3,
+                                                DEN_IGG_POSITIVE_ENROLL !=1 & DEN_IGG_INCIDENT==1 & DEN_IGG_UNKNOWN_BASELINE!=1 & DEN_IGM_INCIDENT != 1 & DEN_IGM_UNKNOWN_BASELINE != 1 & DEN_IGM_POSITIVE_ENROLL != 1 ~ 5,
                                                 DEN_IGM_POSITIVE_ENROLL !=1 & DEN_IGM_INCIDENT==1 & DEN_IGM_UNKNOWN_BASELINE!=1 & DEN_IGG_INCIDENT == 1 ~ 6,
                                                 DEN_IGM_POSITIVE_ENROLL !=1 & DEN_IGM_INCIDENT!=1 & DEN_IGM_UNKNOWN_BASELINE==1 & DEN_IGG_UNKNOWN_BASELINE != 1 ~ 7,
                                                 DEN_IGG_POSITIVE_ENROLL !=1 & DEN_IGG_INCIDENT!=1 & DEN_IGG_UNKNOWN_BASELINE==1 & DEN_IGM_UNKNOWN_BASELINE != 1 ~ 8,
@@ -3025,7 +3031,7 @@ colnames(mat_infection_long)
 #Export long----
 #*****************************************************************************
 
-write_csv(mat_infection_long, paste0(path_to_save, "data_out/MAT_INFECTION_LONG" ,".csv"), row.names=FALSE)
+write_csv(mat_infection_long, paste0(path_to_save, "data_out/MAT_INFECTION_LONG" ,".csv"))
 writexl::write_xlsx(mat_infection_long,"~/OutcomeDatasets/Analysis/Infection/2026-09-18/data_out/MAT_INFECTION_LONG.xlsx")
 write_rds(mat_infection_long,"~/OutcomeDatasets/Analysis/Infection/2026-09-18/data_out/MAT_INFECTION_LONG.dta")
 
@@ -3204,9 +3210,10 @@ test%>%
 #write.xlsx(mat_infection, paste0("D:/Users/stacie.loisate/Documents/Output/Infection-Troubleshooting/data/", Sys.Date(),"-mat_infection" ,".xlsx"), na="", rowNames=FALSE)
 write.csv(mat_infection, paste0("D:/Users/ckalman/Documents/OutcomeDatasets/Analysis/Infection/data_out", Sys.Date(),"-mat_infection" ,".csv"), row.names=FALSE)
 
-path_to_tnt <- paste0("Z:/Outcome Data/", UploadDate, "/")
+#path_to_tnt <- paste0("Z:/Outcome Data/", UploadDate, "/")
 write.xlsx(mat_infection, paste0(path_to_save, "data_out/MAT_INFECTION" ,".xlsx"), na="", rowNames=FALSE)
 write.csv(mat_infection, paste0(path_to_save, "data_out/MAT_INFECTION" ,".csv"))
+write_rds(mat_infection, paste0(path_to_save, "data_out/MAT_INFECTION", ".dta"))
 
 #*****************************************************************************
 #ZCD Date checks----
