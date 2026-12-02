@@ -4,6 +4,10 @@
 
 This repository contains the code used to generate the **PRISMA MNH Maternal Outcomes Report**.
 
+## Required R Version
+
+**This code requires R v4.5.x or earlier**
+
 ### Required packages
 
 **This code requires version 3.2.1 of `tibble`.**
