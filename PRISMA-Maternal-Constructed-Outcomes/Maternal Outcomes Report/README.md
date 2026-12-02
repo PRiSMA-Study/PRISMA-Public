@@ -4,7 +4,7 @@
 
 This repository contains the code used to generate the **PRISMA MNH Maternal Outcomes Report**.
 
-## Required R Version
+### Required R Version
 
 **This code requires R v4.5.x or earlier**
 
