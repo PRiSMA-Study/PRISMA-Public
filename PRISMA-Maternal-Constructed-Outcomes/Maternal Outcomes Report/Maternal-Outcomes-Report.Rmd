@@ -41,6 +41,16 @@ knitr::opts_chunk$set(echo = FALSE, message = FALSE, warning = FALSE)
   #* anemia sankey diagram code integrated into report code
 #*****************************************************************************
 
+
+#* NOTE: This code requires version 3.2.1 of tibble which is only compatible with R Version 4.5.x or earlier
+#* Check package version
+#packageVersion("tibble")
+#* Check version of R 
+#* R.version.string
+
+#* Install correct version if needed
+#remotes::install_version("tibble", version = "3.2.1")
+
 library(knitr)
 library(tidyverse)
 library(reshape2)
@@ -59,11 +69,7 @@ library(readxl)
 library(ggsankey)
 
 
-#* NOTE: This code requires version 3.2.1 of tibble
-#* Check package version
-#packageVersion("tibble")
-#* Install correct version if needed
-#remotes::install_version("tibble", version = "3.2.1")
+
 
 
 # set path to save 
@@ -79,6 +85,9 @@ format(today, "%Y-%B-%d")
 # Erin's path: 
   path_to_data <- "Z:/Constructed Data/2026-09-18/"
   path_to_save <- "D:/Users/emoakley/Documents/Maternal Outcome Report/output/"
+  
+  #casey's path: 
+  path_to_save <- "D:/users/ckalman/Documents/Maternal_Outcomes_Report/output/"
 
 #Savannah's paths
 # path_to_data <- paste0("D:/Users/savannah.omalley/Documents/Maternal Outcomes/Maternal Outcomes Report/data/", datadate, "/" )
