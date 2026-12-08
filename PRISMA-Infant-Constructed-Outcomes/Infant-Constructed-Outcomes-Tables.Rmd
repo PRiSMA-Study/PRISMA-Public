@@ -8,10 +8,21 @@ output:
     keep_tex: FALSE
 include-in-header:
 - \usepackage{booktabs,longtable}
-knit: (function(inputFile, encoding) { 
-      rmarkdown::render(inputFile,
-                    encoding=encoding, 
-                    output_file= paste('D:/Users/williams_pj/Documents/Analysis/Infant-Constructed-Variables/output/2026-09-18/', Sys.Date(), '_Infant-Outcomes-Report',  '.pdf', sep='')) })
+params:
+  upload_date: "2026-09-18"
+  output_root: "D:/Users/williams_pj/Documents/Analysis/Infant-Constructed-Variables/output"
+knit: |-
+  (function(inputFile, encoding) {
+    report_params <- rmarkdown::yaml_front_matter(inputFile)$params
+    report_dir <- file.path(report_params$output_root, report_params$upload_date)
+    dir.create(report_dir, recursive = TRUE, showWarnings = FALSE)
+    rmarkdown::render(
+      inputFile,
+      encoding = encoding,
+      output_dir = report_dir,
+      output_file = paste0(Sys.Date(), "_Infant-Outcomes-Report.pdf")
+    )
+  })
 editor_options: 
   markdown: 
     wrap: 72
@@ -19,7 +30,7 @@ editor_options:
 
 ```{r setup, include=FALSE}
 
-UploadDate = "2026-09-18"
+UploadDate <- params$upload_date
 
 #site specific dates 
 UploadDate_site <- c(
@@ -57,8 +68,16 @@ library(readxl)
 ##Load datasets ----
 path_to_data <- paste0("D:/Users/williams_pj/Documents/Analysis/Infant-Constructed-Variables/data/", UploadDate, "/")
 
-path_to_save <- paste0("D:/Users/williams_pj/Documents/Analysis/Infant-Constructed-Variables/output/", UploadDate, "/")
-path_to_save_figures <- paste0("D:/Users/williams_pj/Documents/Analysis/Infant-Constructed-Variables/output/", UploadDate, "/")
+# Save the PDF, exported table images and plots in the same dated output folder
+path_to_save <- file.path(params$output_root, UploadDate)
+path_to_save_figures <- path_to_save
+
+dir.create(path_to_save_figures, recursive = TRUE, showWarnings = FALSE)
+
+# Save plots generated automatically by knitr in the report folder
+knitr::opts_chunk$set(
+  fig.path = file.path(path_to_save_figures, "report-figure-")
+)
 
 path_to_tnt <- paste0("Z:/Constructed Data/", UploadDate, "/")
 
@@ -238,7 +257,6 @@ g_legend <- function(p) {
   return(legend_gtable)
 }
 
-setwd(paste0(path_to_save))
 
 ```
 
@@ -801,8 +819,8 @@ infantoutcomes_summary <-infantoutcomes_combined
 ```
 
 ```{r, out.width = '100%'}
-infantoutcomes_output <- infantoutcomes_output %>% gtsave("infantoutcomes_output.png", expand = 10)
-knitr::include_graphics("infantoutcomes_output.png")
+infantoutcomes_output <- infantoutcomes_output %>% gtsave("infantoutcomes_output.png", path = path_to_save_figures, expand = 10)
+knitr::include_graphics(file.path(path_to_save_figures, "infantoutcomes_output.png"))
 ```
 
 \newpage
@@ -999,8 +1017,8 @@ tab_footnote(
 ```
 
 ```{r, out.width = '100%'}
-lbw_output <- lbw_output %>% gtsave("lbw_output.png", expand = 10)
-knitr::include_graphics("lbw_output.png")
+lbw_output <- lbw_output %>% gtsave("lbw_output.png", path = path_to_save_figures, expand = 10)
+knitr::include_graphics(file.path(path_to_save_figures, "lbw_output.png"))
 ```
 
 \newpage
@@ -1381,8 +1399,8 @@ preterm_output <- tb_theme1(preterm_tab) %>%
 ```
 
 ```{r, out.width = '100%'}
-preterm_output <- preterm_output %>% gtsave("preterm_output.png", expand = 10)
-knitr::include_graphics("preterm_output.png")
+preterm_output <- preterm_output %>% gtsave("preterm_output.png", path = path_to_save_figures, expand = 10)
+knitr::include_graphics(file.path(path_to_save_figures, "preterm_output.png"))
 ```
 
 \newpage
@@ -1856,9 +1874,9 @@ the DOB and "estimated conception date" determined by BOE.\
 
 <!-- ```{r, out.width = '100%'} -->
 
-<!-- preterm_output2 <- preterm_output2 %>% gtsave("preterm_output2.png", expand = 10) -->
+<!-- preterm_output2 <- preterm_output2 %>% gtsave("preterm_output2.png", path = path_to_save_figures, expand = 10) -->
 
-<!-- knitr::include_graphics("preterm_output2.png") -->
+<!-- knitr::include_graphics(file.path(path_to_save_figures, "preterm_output2.png")) -->
 
 <!-- ``` -->
 
@@ -1952,7 +1970,7 @@ the DOB and "estimated conception date" determined by BOE.\
 
 <!-- ```{r, out.width = '100%'} -->
 
-<!-- knitr::include_graphics("D:/Users/stacie.loisate/Documents/PRISMA_live-still_bysite.png") -->
+<!-- knitr::include_graphics(file.path(path_to_save_figures, "PRISMA_live-still_bysite.png")) -->
 
 <!-- ``` -->
 
@@ -2058,6 +2076,7 @@ out2 <- ggplot(stillbirth_livebirth_prop_site, aes(fill=as.factor(LIVEBIRTH), y=
          panel.grid.minor = element_blank()) 
 ggsave(
   filename = "PRISMA_live-still_bysite2.png",
+  path = path_to_save_figures,
   plot = out2,
   width = 6,
   height = 5,
@@ -2069,8 +2088,7 @@ ggsave(
 
 ```{r, out.width = '100%'}
 
-knitr::include_graphics("PRISMA_live-still_bysite2.png")
-#knitr::include_graphics(paste0 (path_to_save_figures,"PRISMA_live-still_bysite2.png"))
+knitr::include_graphics(file.path(path_to_save_figures, "PRISMA_live-still_bysite2.png"))
 ```
 
 \newpage
@@ -2220,8 +2238,8 @@ sga_output <- tb_theme1(sga_tab) %>%
 ```
 
 ```{r, out.width = '100%'}
-sga_output <- sga_output %>% gtsave("sga_output.png", expand = 10)
-knitr::include_graphics("sga_output.png")
+sga_output <- sga_output %>% gtsave("sga_output.png", path = path_to_save_figures, expand = 10)
+knitr::include_graphics(file.path(path_to_save_figures, "sga_output.png"))
 ```
 
 \newpage
@@ -2444,8 +2462,8 @@ tab_footnote(
 ```
 
 ```{r, out.width = '100%'}
-mortality_output <- mortality_output %>% gtsave("mortality_output.png", expand = 8)
-knitr::include_graphics("mortality_output.png")
+mortality_output <- mortality_output %>% gtsave("mortality_output.png", path = path_to_save_figures, expand = 8)
+knitr::include_graphics(file.path(path_to_save_figures, "mortality_output.png"))
 ```
 
 \newpage
@@ -2616,8 +2634,8 @@ row_group_order(
 ```
 
 ```{r, out.width = '100%'}
-stillbirth_output <- stillbirth_output %>% gtsave("stillbirth_output.png", expand = 10)
-knitr::include_graphics("stillbirth_output.png")
+stillbirth_output <- stillbirth_output %>% gtsave("stillbirth_output.png", path = path_to_save_figures, expand = 10)
+knitr::include_graphics(file.path(path_to_save_figures, "stillbirth_output.png"))
 ```
 
 \newpage
@@ -2750,8 +2768,8 @@ tab_footnote(
 ```
 
 ```{r, out.width = '100%'}
-fetaldeath_output <- fetaldeath_output %>% gtsave("fetaldeath_output.png", expand = 10)
-knitr::include_graphics("fetaldeath_output.png")
+fetaldeath_output <- fetaldeath_output %>% gtsave("fetaldeath_output.png", path = path_to_save_figures, expand = 10)
+knitr::include_graphics(file.path(path_to_save_figures, "fetaldeath_output.png"))
 ```
 
 \newpage
@@ -2914,8 +2932,8 @@ row_group_order(
 ```
 
 ```{r, out.width = '100%'}
-asphyxia_output <- asphyxia_output %>% gtsave("asphyxia_output.png", expand = 10)
-knitr::include_graphics("asphyxia_output.png")
+asphyxia_output <- asphyxia_output %>% gtsave("asphyxia_output.png", path = path_to_save_figures, expand = 10)
+knitr::include_graphics(file.path(path_to_save_figures, "asphyxia_output.png"))
 ```
 
 \newpage
@@ -3123,15 +3141,15 @@ row_group_order(
 ```
 
 ```{r, out.width = '100%'}
-hyperbili_all_crit_output1 <- hyperbili_all_crit_output1 %>% gtsave("hyperbili_all_crit_output1.png", expand = 8)
-knitr::include_graphics("hyperbili_all_crit_output1.png")
+hyperbili_all_crit_output1 <- hyperbili_all_crit_output1 %>% gtsave("hyperbili_all_crit_output1.png", path = path_to_save_figures, expand = 8)
+knitr::include_graphics(file.path(path_to_save_figures, "hyperbili_all_crit_output1.png"))
 ```
 
 \newpage
 
 ```{r, out.width = '100%'}
-hyperbili_all_crit_output2 <- hyperbili_all_crit_output2 %>% gtsave("hyperbili_all_crit_output2.png", expand = 8)
-knitr::include_graphics("hyperbili_all_crit_output2.png")
+hyperbili_all_crit_output2 <- hyperbili_all_crit_output2 %>% gtsave("hyperbili_all_crit_output2.png", path = path_to_save_figures, expand = 8)
+knitr::include_graphics(file.path(path_to_save_figures, "hyperbili_all_crit_output2.png"))
 
 ```
 
@@ -3633,32 +3651,32 @@ tab_footnote(    footnote = html("<span style='font-size: 18px'><sup>c</sup> Den
 
 ```{r, out.width = '100%'}
 
-psbi_tab_output1 <- psbi_tab_output1 %>% gtsave("psbi_tab_output1.png", expand = 8)
-knitr::include_graphics("psbi_tab_output1.png")
+psbi_tab_output1 <- psbi_tab_output1 %>% gtsave("psbi_tab_output1.png", path = path_to_save_figures, expand = 8)
+knitr::include_graphics(file.path(path_to_save_figures, "psbi_tab_output1.png"))
 ```
 
 \newpage
 
 ```{r, out.width = '100%'}
 
-psbi_tab_output2 <- psbi_tab_output2 %>% gtsave("psbi_tab_output2.png", expand = 8)
-knitr::include_graphics("psbi_tab_output2.png")
+psbi_tab_output2 <- psbi_tab_output2 %>% gtsave("psbi_tab_output2.png", path = path_to_save_figures, expand = 8)
+knitr::include_graphics(file.path(path_to_save_figures, "psbi_tab_output2.png"))
 ```
 
 \newpage
 
 ```{r, out.width = '100%'}
 
-psbi_tab_output3 <- psbi_tab_output3 %>% gtsave("psbi_tab_output3.png", expand = 8)
-knitr::include_graphics("psbi_tab_output3.png")
+psbi_tab_output3 <- psbi_tab_output3 %>% gtsave("psbi_tab_output3.png", path = path_to_save_figures, expand = 8)
+knitr::include_graphics(file.path(path_to_save_figures, "psbi_tab_output3.png"))
 ```
 
 \newpage
 
 ```{r, out.width = '100%'}
 
-psbi_tab_output4 <- psbi_tab_output4 %>% gtsave("psbi_tab_output4.png", expand = 8)
-knitr::include_graphics("psbi_tab_output4.png")
+psbi_tab_output4 <- psbi_tab_output4 %>% gtsave("psbi_tab_output4.png", path = path_to_save_figures, expand = 8)
+knitr::include_graphics(file.path(path_to_save_figures, "psbi_tab_output4.png"))
 ```
 
 \newpage
@@ -3782,8 +3800,8 @@ row_group_order(groups = "neonatal_sepsis") %>%
 
 ```{r, out.width = '100%'}
 
-neonatal_sepsis_output <- neonatal_sepsis_output %>% gtsave("neonatal_sepsis_output.png", expand = 8)
-knitr::include_graphics("neonatal_sepsis_output.png")
+neonatal_sepsis_output <- neonatal_sepsis_output %>% gtsave("neonatal_sepsis_output.png", path = path_to_save_figures, expand = 8)
+knitr::include_graphics(file.path(path_to_save_figures, "neonatal_sepsis_output.png"))
 ```
 
 \newpage
@@ -4095,13 +4113,13 @@ row_group_order(
 ```
 
 ```{r, out.width = '100%'}
-inf_traj_birth_output1 <- inf_traj_birth_output1 %>% gtsave("inf_traj_birth_output1.png", expand = 10)
-knitr::include_graphics("inf_traj_birth_output1.png")
+inf_traj_birth_output1 <- inf_traj_birth_output1 %>% gtsave("inf_traj_birth_output1.png", path = path_to_save_figures, expand = 10)
+knitr::include_graphics(file.path(path_to_save_figures, "inf_traj_birth_output1.png"))
 ```
 
 ```{r, out.width = '100%'}
-inf_traj_birth_output2 <- inf_traj_birth_output2 %>% gtsave("inf_traj_birth_output2.png", expand = 10)
-knitr::include_graphics("inf_traj_birth_output2.png")
+inf_traj_birth_output2 <- inf_traj_birth_output2 %>% gtsave("inf_traj_birth_output2.png", path = path_to_save_figures, expand = 10)
+knitr::include_graphics(file.path(path_to_save_figures, "inf_traj_birth_output2.png"))
 ```
 
 \newpage
@@ -4158,57 +4176,57 @@ inf_traj_onem_tab <- infant_trajectory %>%
       format(round(sum(ONE_MSRE_FLAG_M1 == 1 & VITAL_M1 == 1, na.rm = TRUE)/sum(VITAL_M1==1, na.rm = TRUE)*100, 2), nsmall = 0, digits = 2),
       ")"),
     
-    ## infant trajectories at one month outcome 
+    ## WHO infant trajectories at one month outcome 
     
     "Denominator ^d^" =  paste0(
       format(sum(MSRE_COMPLT_M1 == 1 & NON_TRAJ_FLAG_M1 == 1 & VITAL_M1 == 1, na.rm = TRUE), nsmall = 0, digits = 2)),
 
     "Underweight (WAZ < -2)" = paste0(
-      format(sum(UNDER_WEIGHT_IG_M1 == 1 & MSRE_COMPLT_M1 == 1 & NON_TRAJ_FLAG_M1 == 1 & VITAL_M1 == 1, na.rm = TRUE), nsmall = 0, digits = 2),
+      format(sum(UNDER_WEIGHT_M1 == 1 & MSRE_COMPLT_M1 == 1 & NON_TRAJ_FLAG_M1 == 1 & VITAL_M1 == 1, na.rm = TRUE), nsmall = 0, digits = 2),
       " (",
       format(round(sum(UNDER_WEIGHT_IG_M1 == 1 & MSRE_COMPLT_M1 == 1 & NON_TRAJ_FLAG_M1 == 1 & VITAL_M1 == 1, na.rm = TRUE)/sum(MSRE_COMPLT_M1 == 1 & NON_TRAJ_FLAG_M1 == 1 & VITAL_M1 == 1, na.rm = TRUE)*100, 2), nsmall = 0, digits = 2),
       ")"),    
     
     "Severe underweight (WAZ <-3)" = paste0(
-      format(sum(UNDERWEIGHT_SEVERE_IG_M1 == 1 & MSRE_COMPLT_M1 == 1 & NON_TRAJ_FLAG_M1 == 1 & VITAL_M1 == 1, na.rm = TRUE), nsmall = 0, digits = 2),
+      format(sum(UNDERWEIGHT_SEVERE_M1 == 1 & MSRE_COMPLT_M1 == 1 & NON_TRAJ_FLAG_M1 == 1 & VITAL_M1 == 1, na.rm = TRUE), nsmall = 0, digits = 2),
       " (",
       format(round(sum(UNDERWEIGHT_SEVERE_IG_M1 == 1 & MSRE_COMPLT_M1 == 1 & NON_TRAJ_FLAG_M1 == 1 & VITAL_M1 == 1, na.rm = TRUE)/sum(MSRE_COMPLT_M1 == 1 & NON_TRAJ_FLAG_M1 == 1 & VITAL_M1 == 1, na.rm = TRUE)*100, 2), nsmall = 0, digits = 2),
       ")"), 
 
     "Wasting (WFL < -2)" = paste0(
-      format(sum(WASTING_IG_M1 == 1 & MSRE_COMPLT_M1 == 1 & NON_TRAJ_FLAG_M1 == 1 & VITAL_M1 == 1, na.rm = TRUE), nsmall = 0, digits = 2),
+      format(sum(WASTING_M1 == 1 & MSRE_COMPLT_M1 == 1 & NON_TRAJ_FLAG_M1 == 1 & VITAL_M1 == 1, na.rm = TRUE), nsmall = 0, digits = 2),
       " (",
       format(round(sum(WASTING_IG_M1 == 1 & MSRE_COMPLT_M1 == 1 & NON_TRAJ_FLAG_M1 == 1 & VITAL_M1 == 1, na.rm = TRUE)/sum(MSRE_COMPLT_M1 == 1 & NON_TRAJ_FLAG_M1 == 1 & VITAL_M1 == 1, na.rm = TRUE)*100, 2), nsmall = 0, digits = 2),
       ")"), 
     
     "Severe wasting (WFL < -3)" = paste0(
-      format(sum(WASTING_SEVERE_IG_M1 == 1 & MSRE_COMPLT_M1 == 1 & NON_TRAJ_FLAG_M1 == 1 & VITAL_M1 == 1, na.rm = TRUE), nsmall = 0, digits = 2),
+      format(sum(WASTING_SEVERE_M1 == 1 & MSRE_COMPLT_M1 == 1 & NON_TRAJ_FLAG_M1 == 1 & VITAL_M1 == 1, na.rm = TRUE), nsmall = 0, digits = 2),
       " (",
       format(round(sum(WASTING_SEVERE_IG_M1 == 1 & MSRE_COMPLT_M1 == 1 & NON_TRAJ_FLAG_M1 == 1 & VITAL_M1 == 1, na.rm = TRUE)/sum(MSRE_COMPLT_M1 == 1 & NON_TRAJ_FLAG_M1 == 1 & VITAL_M1 == 1, na.rm = TRUE)*100, 2), nsmall = 0, digits = 2),
       ")"),
     
     "Stunting (LAZ <- 2)" = paste0(
-      format(sum(STUNTING_IG_M1 == 1 & MSRE_COMPLT_M1 == 1 & NON_TRAJ_FLAG_M1 == 1 & VITAL_M1 == 1, na.rm = TRUE), nsmall = 0, digits = 2),
+      format(sum(STUNTING_M1 == 1 & MSRE_COMPLT_M1 == 1 & NON_TRAJ_FLAG_M1 == 1 & VITAL_M1 == 1, na.rm = TRUE), nsmall = 0, digits = 2),
       " (",
       format(round(sum(STUNTING_IG_M1 == 1 & MSRE_COMPLT_M1 == 1 & NON_TRAJ_FLAG_M1 == 1 & VITAL_M1 == 1, na.rm = TRUE)/sum(MSRE_COMPLT_M1 == 1 & NON_TRAJ_FLAG_M1 == 1 & VITAL_M1 == 1, na.rm = TRUE)*100, 2), nsmall = 0, digits = 2),
       ")"), 
     
     "Severe Stunting (LAZ <- 3)" = paste0(
-      format(sum(STUNTING_SEVERE_IG_M1 == 1 & MSRE_COMPLT_M1 == 1 & NON_TRAJ_FLAG_M1 == 1 & VITAL_M1 == 1, na.rm = TRUE), nsmall = 0, digits = 2),
+      format(sum(STUNTING_SEVERE_M1 == 1 & MSRE_COMPLT_M1 == 1 & NON_TRAJ_FLAG_M1 == 1 & VITAL_M1 == 1, na.rm = TRUE), nsmall = 0, digits = 2),
       " (",
-      format(round(sum(STUNTING_SEVERE_IG_M1 == 1 & MSRE_COMPLT_M1 == 1 & NON_TRAJ_FLAG_M1 == 1 & VITAL_M1 == 1, na.rm = TRUE)/sum(MSRE_COMPLT_M1 == 1 & NON_TRAJ_FLAG_M1 == 1 & VITAL_M1 == 1, na.rm = TRUE)*100, 2), nsmall = 0, digits = 2),
+      format(round(sum(STUNTING_SEVERE_M1 == 1 & MSRE_COMPLT_M1 == 1 & NON_TRAJ_FLAG_M1 == 1 & VITAL_M1 == 1, na.rm = TRUE)/sum(MSRE_COMPLT_M1 == 1 & NON_TRAJ_FLAG_M1 == 1 & VITAL_M1 == 1, na.rm = TRUE)*100, 2), nsmall = 0, digits = 2),
       ")"),
     
     "Overweight (WFL > 3)" = paste0(
-      format(sum(OVERWEIGHT_IG_M1 == 1  & MSRE_COMPLT_M1 == 1 & NON_TRAJ_FLAG_M1 == 1 & VITAL_M1 == 1, na.rm = TRUE), nsmall = 0, digits = 2),
+      format(sum(OVERWEIGHT_M1 == 1  & MSRE_COMPLT_M1 == 1 & NON_TRAJ_FLAG_M1 == 1 & VITAL_M1 == 1, na.rm = TRUE), nsmall = 0, digits = 2),
       " (",
       format(round(sum(OVERWEIGHT_IG_M1 == 1  & MSRE_COMPLT_M1 == 1 & NON_TRAJ_FLAG_M1 == 1 & VITAL_M1 == 1, na.rm = TRUE)/sum(MSRE_COMPLT_M1 == 1 & NON_TRAJ_FLAG_M1 == 1 & VITAL_M1 == 1, na.rm = TRUE)*100, 2), nsmall = 0, digits = 2),
       ")"), 
     
     "Microcephaly (HCZ < -3)" = paste0(
-      format(sum(MICROCEPHALY_IG_M1 == 1 & MSRE_COMPLT_M1 == 1 & NON_TRAJ_FLAG_M1 == 1 & VITAL_M1 == 1, na.rm = TRUE), nsmall = 0, digits = 2),
+      format(sum(MICROCEPHALY_M1 == 1 & MSRE_COMPLT_M1 == 1 & NON_TRAJ_FLAG_M1 == 1 & VITAL_M1 == 1, na.rm = TRUE), nsmall = 0, digits = 2),
       " (",
-      format(round(sum(MICROCEPHALY_IG_M1 == 1 & MSRE_COMPLT_M1 == 1 & NON_TRAJ_FLAG_M1 == 1 & VITAL_M1 == 1, na.rm = TRUE)/sum(MSRE_COMPLT_M1 == 1 & NON_TRAJ_FLAG_M1 == 1 & VITAL_M1 == 1, na.rm = TRUE)*100, 2), nsmall = 0, digits = 2),
+      format(round(sum(MICROCEPHALY_M1 == 1 & MSRE_COMPLT_M1 == 1 & NON_TRAJ_FLAG_M1 == 1 & VITAL_M1 == 1, na.rm = TRUE)/sum(MSRE_COMPLT_M1 == 1 & NON_TRAJ_FLAG_M1 == 1 & VITAL_M1 == 1, na.rm = TRUE)*100, 2), nsmall = 0, digits = 2),
       ")"),
     
     ## Intergrowth Adjusted infant trajectories at one month outcome 
@@ -4349,13 +4367,13 @@ row_group_order(
 ```
 
 ```{r, out.width = '100%'}
-inf_traj_onem_output1 <- inf_traj_onem_output1 %>% gtsave("inf_traj_onem_output1.png", expand = 10)
-knitr::include_graphics("inf_traj_onem_output1.png")
+inf_traj_onem_output1 <- inf_traj_onem_output1 %>% gtsave("inf_traj_onem_output1.png", path = path_to_save_figures, expand = 10)
+knitr::include_graphics(file.path(path_to_save_figures, "inf_traj_onem_output1.png"))
 ```
 
 ```{r, out.width = '100%'}
-inf_traj_onem_output2 <- inf_traj_onem_output2 %>% gtsave("inf_traj_onem_output2.png", expand = 10)
-knitr::include_graphics("inf_traj_onem_output2.png")
+inf_traj_onem_output2 <- inf_traj_onem_output2 %>% gtsave("inf_traj_onem_output2.png", path = path_to_save_figures, expand = 10)
+knitr::include_graphics(file.path(path_to_save_figures, "inf_traj_onem_output2.png"))
 ```
 
 \newpage
@@ -4608,15 +4626,15 @@ inf_traj_sixm_output2 <- tb_theme1(inf_traj_sixm_tab2) %>%
 ```
 
 ```{r, out.width = '100%'}
-inf_traj_sixm_output1 <- inf_traj_sixm_output1 %>% gtsave("inf_traj_sixm_output1.png", expand = 10)
-knitr::include_graphics("inf_traj_sixm_output1.png")
+inf_traj_sixm_output1 <- inf_traj_sixm_output1 %>% gtsave("inf_traj_sixm_output1.png", path = path_to_save_figures, expand = 10)
+knitr::include_graphics(file.path(path_to_save_figures, "inf_traj_sixm_output1.png"))
 ```
 
 \newpage
 
 ```{r, out.width = '100%'}
-inf_traj_sixm_output2 <- inf_traj_sixm_output2 %>% gtsave("inf_traj_sixm_output2.png", expand = 10)
-knitr::include_graphics("inf_traj_sixm_output2.png")
+inf_traj_sixm_output2 <- inf_traj_sixm_output2 %>% gtsave("inf_traj_sixm_output2.png", path = path_to_save_figures, expand = 10)
+knitr::include_graphics(file.path(path_to_save_figures, "inf_traj_sixm_output2.png"))
 ```
 
 \newpage
@@ -5685,8 +5703,8 @@ Together, these analyses provide an integrated overview of early infant feeding 
 #### Table 13a (i). Infant exclusive breastfeeding completion status at 6weeks
 
 ```{r, out.width = '100%'}
-tb_ebf_comp_pnc6 <- tb_ebf_comp_pnc6 %>% gtsave("tb_ebf_comp_pnc6.png", expand = 10)
-knitr::include_graphics("tb_ebf_comp_pnc6.png")
+tb_ebf_comp_pnc6 <- tb_ebf_comp_pnc6 %>% gtsave("tb_ebf_comp_pnc6.png", path = path_to_save_figures, expand = 10)
+knitr::include_graphics(file.path(path_to_save_figures, "tb_ebf_comp_pnc6.png"))
 ```
 
 \newpage
@@ -5694,8 +5712,8 @@ knitr::include_graphics("tb_ebf_comp_pnc6.png")
 #### Table 13a (ii). Infant exclusive breastfeeding prevalence overall and by SVN group at 6weeks
 
 ```{r, out.width = '100%'}
-tb_ebf_prp_pnc6 <- tb_ebf_prp_pnc6 %>% gtsave("tb_ebf_prp_pnc6.png", expand = 10)
-knitr::include_graphics("tb_ebf_prp_pnc6.png")
+tb_ebf_prp_pnc6 <- tb_ebf_prp_pnc6 %>% gtsave("tb_ebf_prp_pnc6.png", path = path_to_save_figures, expand = 10)
+knitr::include_graphics(file.path(path_to_save_figures, "tb_ebf_prp_pnc6.png"))
 ```
 
 \newpage
@@ -5703,8 +5721,8 @@ knitr::include_graphics("tb_ebf_prp_pnc6.png")
 #### Table 13a (iii). Reasons why infant are not exclusively breastfed as reported by caregiver at 6weeks
 
 ```{r, out.width = '100%'}
-tb_ebf_rsn_pnc6 <- tb_ebf_rsn_pnc6 %>% gtsave("tb_ebf_rsn_pnc6.png", expand = 10)
-knitr::include_graphics("tb_ebf_rsn_pnc6.png")
+tb_ebf_rsn_pnc6 <- tb_ebf_rsn_pnc6 %>% gtsave("tb_ebf_rsn_pnc6.png", path = path_to_save_figures, expand = 10)
+knitr::include_graphics(file.path(path_to_save_figures, "tb_ebf_rsn_pnc6.png"))
 ```
 
 \newpage
@@ -5712,8 +5730,8 @@ knitr::include_graphics("tb_ebf_rsn_pnc6.png")
 #### Table 13a (iv). Other foods given to infants not exclusively breastfed as reported by caregiver at 6weeks
 
 ```{r, out.width = '100%'}
-tb_ebf_food_pnc6 <- tb_ebf_food_pnc6 %>% gtsave("tb_ebf_food_pnc6.png", expand = 10)
-knitr::include_graphics("tb_ebf_food_pnc6.png")
+tb_ebf_food_pnc6 <- tb_ebf_food_pnc6 %>% gtsave("tb_ebf_food_pnc6.png", path = path_to_save_figures, expand = 10)
+knitr::include_graphics(file.path(path_to_save_figures, "tb_ebf_food_pnc6.png"))
 ```
 
 ```{r ebf pnc26 setup, include=FALSE, echo=FALSE}
@@ -6210,8 +6228,8 @@ Together, these analyses provide an integrated overview of infant feeding practi
 #### Table 13b (i). Infant exclusive breastfeeding completion status at 26weeks
 
 ```{r, out.width = '100%'}
-tb_ebf_comp_pnc26 <- tb_ebf_comp_pnc26 %>% gtsave("tb_ebf_comp_pnc26.png", expand = 10)
-knitr::include_graphics("tb_ebf_comp_pnc26.png")
+tb_ebf_comp_pnc26 <- tb_ebf_comp_pnc26 %>% gtsave("tb_ebf_comp_pnc26.png", path = path_to_save_figures, expand = 10)
+knitr::include_graphics(file.path(path_to_save_figures, "tb_ebf_comp_pnc26.png"))
 ```
 
 \newpage
@@ -6219,8 +6237,8 @@ knitr::include_graphics("tb_ebf_comp_pnc26.png")
 #### Table 13b (ii). Infant exclusive breastfeeding prevalence overall and by SVN group at 26weeks
 
 ```{r, out.width = '100%'}
-tb_ebf_prp_pnc26 <- tb_ebf_prp_pnc26 %>% gtsave("tb_ebf_prp_pnc26.png", expand = 10)
-knitr::include_graphics("tb_ebf_prp_pnc26.png")
+tb_ebf_prp_pnc26 <- tb_ebf_prp_pnc26 %>% gtsave("tb_ebf_prp_pnc26.png", path = path_to_save_figures, expand = 10)
+knitr::include_graphics(file.path(path_to_save_figures, "tb_ebf_prp_pnc26.png"))
 ```
 
 \newpage
@@ -6228,8 +6246,8 @@ knitr::include_graphics("tb_ebf_prp_pnc26.png")
 #### Table 13b (iii). Reasons why infant are not exclusively breastfed as reported by caregiver at 26weeks
 
 ```{r, out.width = '100%'}
-tb_ebf_rsn_pnc26 <- tb_ebf_rsn_pnc26 %>% gtsave("tb_ebf_rsn_pnc26.png", expand = 10)
-knitr::include_graphics("tb_ebf_rsn_pnc26.png")
+tb_ebf_rsn_pnc26 <- tb_ebf_rsn_pnc26 %>% gtsave("tb_ebf_rsn_pnc26.png", path = path_to_save_figures, expand = 10)
+knitr::include_graphics(file.path(path_to_save_figures, "tb_ebf_rsn_pnc26.png"))
 ```
 
 \newpage
@@ -6237,6 +6255,6 @@ knitr::include_graphics("tb_ebf_rsn_pnc26.png")
 #### Table 13b (iv). Other foods given to infants not exclusively breastfed as reported by caregiver at 26weeks
 
 ```{r, out.width = '100%'}
-tb_ebf_food_pnc26 <- tb_ebf_food_pnc26 %>% gtsave("tb_ebf_food_pnc26.png", expand = 10)
-knitr::include_graphics("tb_ebf_food_pnc26.png")
+tb_ebf_food_pnc26 <- tb_ebf_food_pnc26 %>% gtsave("tb_ebf_food_pnc26.png", path = path_to_save_figures, expand = 10)
+knitr::include_graphics(file.path(path_to_save_figures, "tb_ebf_food_pnc26.png"))
 ```

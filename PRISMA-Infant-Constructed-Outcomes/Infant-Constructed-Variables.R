@@ -499,7 +499,7 @@ mnh09_constructed <- mnh09_constructed %>%
   ungroup()
 
 
-#### long format----
+#### MNH09 Long Format----
 # make data long for infant required outcomes -- pull out each infant's data and merge back together in long format
 m09_INF1 <- mnh09_constructed %>%
   select(-contains("_INF2"), -contains("_INF3"), -contains("_INF4")) %>%
@@ -597,7 +597,7 @@ if (dim(mnh09_constructed %>% filter(INF_NUM==4))[1]>=1) {
 # save data set
 write.csv(mnh09_long, paste0(path_to_save, "mnh09_long-",UploadDate,".csv"), row.names=FALSE)
 
-### MNH11 ###
+### MNH11 ----
 ## add constructed vars to mnh11 for:
 # birthweight: PRISMA [varname: BWEIGHT_PRISMA] and PRISMA + Facility [varname: BWEIGHT_ANY]
 
@@ -640,75 +640,323 @@ mnh15_latest <- mnh15 %>% filter(M15_INF_VITAL_MNH15 ==1) %>% select(SITE, INFAN
 latest_visit <- bind_rows(mnh11_latest, mnh13_latest, mnh14_latest, mnh15_latest) %>% group_by(SITE, INFANTID) %>% 
   summarise(LATESTDATE = max(VISITDATE))
 
-### MNH24 ###
+### MNH24 ----
 ## add constructed vars to mnh24 for:
 # Indicator if an infant dies [varname: DTH_INDICATOR]
 # Age at death in days [varname: AGEDEATH_DAYS]
 # Age at death in hours [varname: AGEDEATH_HRS]
 
-mnh24_constructed <- mnh24 %>% 
-  # merge in MNH13 to get visit dates 
-  left_join(latest_visit, by = c("SITE", "INFANTID")) %>% 
-  # merge in DOB information 
-  left_join(mnh09_long, by = c("SITE", "MOMID", "PREGID", "INFANTID")) %>% 
-  # concatenate death date time 
-  mutate(M24_DTHDAT = case_when(M24_DTHDAT %in% c("1907-07-07", "1905-05-05", "1909-09-09") ~ NA, # replace default value date with NA 
-                                TRUE ~ M24_DTHDAT),
-         M24_DTHTIM = case_when(M24_DTHTIM %in% c("77:77", "55:55", "99:99") ~ NA,                # replace default value time with NA 
-                                TRUE ~ M24_DTHTIM),
-         # M24_DTHTIM = replace(M24_DTHTIM, is.na(M24_DTHTIM), "12:30:00"),                       # TO DISCUSS: if time is NA, should we replace with midpoint (12:30:00)
-         DEATH_DATETIME = paste(M24_DTHDAT, M24_DTHTIM),                                          # concatenate date and time of birth 
-         DEATH_DATETIME = as.POSIXct(DEATH_DATETIME, format= "%Y-%m-%d %H:%M"),
-         DELIVERY_DATETIME =  as.POSIXct(DELIVERY_DATETIME, format= "%Y-%m-%d %H:%M")) %>%               # assign time field type for time of birth; TO DISCUSS: if time is missing, then this variable will be empty 
-  mutate(DTHDAT = M24_DTHDAT) %>%
-  # generate indicator if an infant died
-  mutate(DTH_INDICATOR = case_when(M24_CLOSE_DSDECOD == 3 | !is.na(DTHDAT) ~ 1,TRUE~ 0)) %>% 
-  # calculate age at death 
-  mutate(AGEDEATH_DATETIME = floor(as.numeric( difftime(DEATH_DATETIME, DELIVERY_DATETIME, units = "hours"))),
-         AGEDEATH_DAYS = AGEDEATH_DATETIME %/% 24,
-         AGEDEATH_HRS = AGEDEATH_DATETIME %% 24) %>% 
-  # TO DISCUSS: if time of death is unknown but death occurs > 1 week after delivery, calculate agedeath_days using just the dates; this is not currently incorporated but could be if appropriate
-  # mutate(AGEDEATH_DAYS = case_when(ymd(DTHDAT)-DOB >= 7 & is.na(M24_DTHTIM) ~ as.numeric(ymd(DTHDAT)-DOB), 
-  #                                       ymd(DTHDAT)-DOB <7 & is.na(M24_DTHTIM) ~ AGEDEATH_DAYS, 
-  #                                  TRUE ~ AGEDEATH_DAYS)) %>% 
-  select(names(mnh24),DOB,M24_DTHTIM,DELIVERY_DATETIME, DEATH_DATETIME, DTH_INDICATOR, DTHDAT,AGEDEATH_DAYS, AGEDEATH_HRS) %>%
-  ## generate indicator variables for where things could go wrong
-  mutate(MISSING_MNH09 = ifelse(is.na(DOB), 1, 0), # MISSING MNH09
-         DOB_BEFORE_BIRTH = ifelse(is.na(DOB), 55,
-                                   ifelse(DOB > DTHDAT, 1, 0)), # DEATH DATE BEOFRE DOB
-         MISSING_TIME_DEATH = ifelse(DTH_INDICATOR==1 & is.na(M24_DTHTIM) | M24_DTHTIM == "77:77", 1, 0),
-         CLOSEOUTID_MISSING_MNH02 = ifelse(PREGID %in% enrolled_ids_vec, 0, 1)) # NOT ENROLLED
+### MNH24 ----
 
+library(dplyr)
+library(openxlsx)
 
-## QUERY: export site-specfic cases where delivery datetime is after death datetime
-sites <- c("India-SAS", "Ghana","India-CMC", "Kenya", "Pakistan",  "Zambia")
+# Construct infant mortality variables
+mnh24_constructed <- mnh24 %>%
+  left_join(latest_visit, by = c("SITE", "INFANTID")) %>%
+  left_join(mnh09_long, by = c("SITE", "MOMID", "PREGID", "INFANTID")) %>%
+  mutate(
+    # Retain the source values for the query workbook before cleaning
+    M24_DTHDAT_REPORTED = as.character(M24_DTHDAT),
+    M24_DTHTIM_REPORTED = as.character(M24_DTHTIM),
+    M24_DTHDAT = case_when(
+      M24_DTHDAT %in% c("1907-07-07", "1905-05-05", "1909-09-09") ~ NA,
+      TRUE ~ M24_DTHDAT
+    ),
+    M24_DTHTIM = case_when(
+      is.na(M24_DTHTIM) |
+        trimws(as.character(M24_DTHTIM)) == "" |
+        M24_DTHTIM %in% c("77:77", "55:55", "99:99") ~ NA,
+      TRUE ~ M24_DTHTIM
+    ),
+    DEATH_DATETIME = as.POSIXct(
+      paste(M24_DTHDAT, M24_DTHTIM), format = "%Y-%m-%d %H:%M"
+    ),
+    DELIVERY_DATETIME = as.POSIXct(
+      DELIVERY_DATETIME, format = "%Y-%m-%d %H:%M"
+    ),
+    DTHDAT = M24_DTHDAT,
+    DTH_INDICATOR = case_when(
+      M24_CLOSE_DSDECOD == 3 | !is.na(DTHDAT) ~ 1,
+      TRUE ~ 0
+    ),
+    AGEDEATH_DATETIME = floor(as.numeric(
+      difftime(DEATH_DATETIME, DELIVERY_DATETIME, units = "hours")
+    )),
+    AGEDEATH_DAYS = AGEDEATH_DATETIME %/% 24,
+    AGEDEATH_HRS = AGEDEATH_DATETIME %% 24
+  ) %>%
+  select(
+    all_of(names(mnh24)), DOB, M24_DTHTIM, DELIVERY_DATETIME,
+    DEATH_DATETIME, DTH_INDICATOR, DTHDAT, AGEDEATH_DAYS, AGEDEATH_HRS,
+    M24_DTHDAT_REPORTED, M24_DTHTIM_REPORTED
+  ) %>%
+  mutate(
+    MISSING_MNH09 = ifelse(is.na(DOB), 1, 0),
+    DOB_BEFORE_BIRTH = ifelse(is.na(DOB), 55, ifelse(DOB > DTHDAT, 1, 0)),
+    MISSING_TIME_DEATH = ifelse(
+      (DTH_INDICATOR == 1 & is.na(M24_DTHTIM)) | M24_DTHTIM == "77:77", 1, 0
+    ),
+    CLOSEOUTID_MISSING_MNH02 = ifelse(PREGID %in% enrolled_ids_vec, 0, 1)
+  )
 
-mortality_queries <- list()
-for (i in seq_along(sites)) {
-  site_name <- sites[i]  # Get site name
+# Prepare mortality query cases before removing duplicate records
+sites <- c("India-SAS", "Ghana", "India-CMC", "Kenya", "Pakistan", "Zambia")
+
+mortality_raw_cases <- mnh24_constructed %>%
+  filter(
+    DEATH_DATETIME < DELIVERY_DATETIME |
+      (DTH_INDICATOR == 1 & is.na(M24_DTHTIM))
+  )
+
+# Retain the original site-specific query list
+mortality_queries <- setNames(
+  lapply(sites, function(site_name) {
+    mortality_raw_cases %>% filter(SITE == site_name)
+  }),
+  sites
+)
+
+mortality_cases <- mortality_raw_cases %>%
+  mutate(
+    Form = case_when(
+      DTH_INDICATOR == 1 & is.na(M24_DTHTIM) &
+        !coalesce(DOB_BEFORE_BIRTH == 1, FALSE) &
+        !coalesce(DEATH_DATETIME < DELIVERY_DATETIME, FALSE) ~ "MNH24",
+      TRUE ~ "MNH09 and MNH24"
+    ),
+    `Reason for Review` = case_when(
+      DTH_INDICATOR == 1 & is.na(M24_DTHTIM) & DOB_BEFORE_BIRTH == 1 ~
+        paste0(
+          "The reported date of death precedes the infant date of birth, ",
+          "and the time of death is missing in MNH24. ",
+          "Please review MNH09 and MNH24 and correct the relevant information."
+        ),
+      DTH_INDICATOR == 1 & is.na(M24_DTHTIM) ~
+        paste0(
+          "An infant death is reported in MNH24, but the time of death is missing. ",
+          "Please provide the time of death if available, or confirm that it is unknown."
+        ),
+      DEATH_DATETIME < DELIVERY_DATETIME ~
+        paste0(
+          "The reported infant date and time of death in MNH24 ",
+          "occur before the delivery date and time recorded in MNH09. ",
+          "Please review both forms and correct the relevant information."
+        )
+    ),
+    `Variables for Review` = paste0(
+      "DOB: ", coalesce(as.character(DOB), "NA"),
+      " | DELIVERY_DATETIME: ",
+      coalesce(format(DELIVERY_DATETIME, "%Y-%m-%d %H:%M"), "NA"),
+      " | M24_CLOSE_DSDECOD: ", coalesce(as.character(M24_CLOSE_DSDECOD), "NA"),
+      " | M24_DTHDAT: ", coalesce(M24_DTHDAT_REPORTED, "NA"),
+      " | M24_DTHTIM: ", coalesce(M24_DTHTIM_REPORTED, "NA"),
+      " | DEATH_DATETIME: ",
+      coalesce(format(DEATH_DATETIME, "%Y-%m-%d %H:%M"), "NA")
+    ),
+    `Site Comments` = "",
+    `Final Determination` = "",
+    `Date implemented in the dataset (yyyy-mm-dd)` = "",
+    `If other, please explain` = ""
+  ) %>%
+  transmute(
+    Site = SITE,
+    MomID = MOMID,
+    PregID = PREGID,
+    InfantID = INFANTID,
+    Form,
+    `Reason for Review`,
+    `Variables for Review`,
+    `Site Comments`,
+    `Final Determination`,
+    `Date implemented in the dataset (yyyy-mm-dd)`,
+    `If other, please explain`
+  ) %>%
+  arrange(Site, MomID, PregID, InfantID)
+
+# Define workbook formatting
+mortality_header_style <- createStyle(
+  fontColour = "black", fgFill = "lightblue",
+  textDecoration = "bold", halign = "center", valign = "center",
+  wrapText = TRUE, border = "TopBottomLeftRight"
+)
+
+mortality_body_style <- createStyle(
+  valign = "top", wrapText = TRUE, border = "TopBottomLeftRight"
+)
+
+mortality_editable_header_style <- createStyle(
+  fontColour = "black", fgFill = "#F8FF00",
+  textDecoration = "bold", halign = "center", valign = "center",
+  wrapText = TRUE, border = "TopBottomLeftRight"
+)
+
+mortality_date_style <- createStyle(
+  numFmt = "yyyy-mm-dd", valign = "top", border = "TopBottomLeftRight"
+)
+
+mortality_dropdown_values <- c(
+  "Delivery date or time corrected",
+  "Death date or time corrected",
+  "Both delivery and death information corrected",
+  "Death reported in error, data corrected",
+  "Missing death time provided, data corrected",
+  "Death time confirmed unknown, no data change",
+  "Unable to verify, no additional information",
+  "Other"
+)
+
+#### Write a formatted mortality query sheet ----
+write_mortality_sheet <- function(wb, sheet_name, data) {
+  sheet_name <- substr(sheet_name, 1, 31)
   
-  mortality_queries[[as.character(site_name)]] <- mnh24_constructed %>%
-    filter(DEATH_DATETIME<DELIVERY_DATETIME) %>%
-    filter(SITE == site_name)
+  addWorksheet(wb, sheetName = sheet_name, gridLines = FALSE)
+  writeData(
+    wb, sheet = sheet_name, x = data,
+    headerStyle = mortality_header_style, withFilter = TRUE
+  )
   
-  cat("n =", dim(mortality_queries[[as.character(site_name)]])[1], "delivery date after death date in",site_name, "\n" )
+  # Highlight response headers only, not the cells beneath them
+  editable_cols <- match(
+    c("Site Comments", "Final Determination",
+      "Date implemented in the dataset (yyyy-mm-dd)",
+      "If other, please explain"),
+    names(data)
+  )
   
-  if (dim(mortality_queries[[as.character(site_name)]])[1] > 0){
+  addStyle(
+    wb, sheet = sheet_name, style = mortality_editable_header_style,
+    rows = 1, cols = editable_cols,
+    gridExpand = TRUE, stack = TRUE
+  )
+  
+  if (nrow(data) > 0) {
+    data_rows <- seq_len(nrow(data)) + 1
     
-    write_xlsx(mortality_queries[[as.character(site_name)]], path = paste0(path_to_save_queries, UploadDate, "-infant_mortality_queries_", site_name, ".xlsx"))
-    cat("Successfully exported infant mortality query for", site_name, "\n")
+    addStyle(
+      wb, sheet = sheet_name, style = mortality_body_style,
+      rows = data_rows, cols = seq_len(ncol(data)),
+      gridExpand = TRUE, stack = TRUE
+    )
     
+    # Store dropdown options in a hidden column
+    dropdown_col <- ncol(data) + 2
+    
+    writeData(
+      wb, sheet = sheet_name, x = mortality_dropdown_values,
+      startCol = dropdown_col, startRow = 1, colNames = FALSE
+    )
+    
+    dropdown_letter <- int2col(dropdown_col)
+    
+    dataValidation(
+      wb, sheet = sheet_name,
+      cols = match("Final Determination", names(data)),
+      rows = data_rows, type = "list",
+      value = paste0(
+        "$", dropdown_letter, "$1:$", dropdown_letter, "$",
+        length(mortality_dropdown_values)
+      )
+    )
+    
+    setColWidths(wb, sheet_name, cols = dropdown_col, widths = 0, hidden = TRUE)
+    
+    addStyle(
+      wb, sheet = sheet_name, style = mortality_date_style,
+      rows = data_rows,
+      cols = match("Date implemented in the dataset (yyyy-mm-dd)", names(data)),
+      gridExpand = TRUE, stack = TRUE
+    )
   }
+  
+  freezePane(wb, sheet = sheet_name, firstRow = TRUE)
+  
+  setColWidths(
+    wb, sheet_name, cols = 1:11,
+    widths = c(14, 20, 20, 20, 20, 55, 85, 40, 32, 24, 40)
+  )
+  
+  setRowHeights(wb, sheet_name, rows = 1, heights = 40)
 }
 
-## remove duplicate for zambia: 
-mnh24_constructed <- mnh24_constructed %>% group_by(SITE, INFANTID) %>% 
-  arrange(desc(M24_DTHDAT)) %>% 
-  slice(1) %>% 
-  mutate(n=n()) %>% 
-  ungroup() %>% 
-  select(-n) %>% 
-  ungroup()
+# Save individual site-specific workbooks in the dated queries folder ----
+dir.create(path_to_save_queries, recursive = TRUE, showWarnings = FALSE)
+
+# The consolidation script reads the site from each source filename.
+# Do not create an all-site mortality workbook in this folder.
+legacy_mortality_path <- file.path(
+  path_to_save_queries,
+  paste0("Infant_Mortality_Queries_", UploadDate, ".xlsx")
+)
+
+if (file.exists(legacy_mortality_path)) {
+  warning(
+    "An older all-site mortality workbook is still in the query folder: ",
+    basename(legacy_mortality_path),
+    ". Move it out of this folder before running the consolidation script."
+  )
+}
+
+# Stop if a record cannot be assigned to one of the six study sites
+unknown_sites <- setdiff(unique(mortality_cases$Site), sites)
+if (length(unknown_sites)) {
+  stop("Unrecognized site(s) in mortality queries: ",
+       paste(unknown_sites, collapse = ", "))
+}
+
+mortality_output_paths <- setNames(character(0), character(0))
+
+for (site_name in sites) {
+  site_data <- mortality_cases %>%
+    filter(Site == site_name)
+  
+  mortality_output_path <- file.path(
+    path_to_save_queries,
+    paste0("Infant_Mortality_Queries_", UploadDate, "_", site_name, ".xlsx")
+  )
+  
+  # Only produce a workbook when the site has mortality queries
+  if (nrow(site_data) == 0L) {
+    if (file.exists(mortality_output_path)) {
+      warning("No current queries for ", site_name, ". A previous export exists: ",
+              basename(mortality_output_path),
+              ". Move it out before consolidating.")
+    }
+    next
+  }
+  
+  mortality_wb <- createWorkbook()
+  
+  write_mortality_sheet(
+    wb = mortality_wb,
+    sheet_name = "Infant Mortality",
+    data = site_data
+  )
+  
+  saveWorkbook(
+    mortality_wb,
+    file = mortality_output_path,
+    overwrite = TRUE
+  )
+  
+  mortality_output_paths[site_name] <- mortality_output_path
+  
+  cat("n =", nrow(site_data), "infant mortality queries in", site_name,
+      "\nSaved to:", mortality_output_path, "\n")
+}
+
+if (!length(mortality_output_paths)) {
+  message("No infant mortality queries to export.")
+}
+
+# Remove duplicate MNH24 records, retaining the most recent death date
+mnh24_constructed <- mnh24_constructed %>%
+  group_by(SITE, INFANTID) %>%
+  arrange(desc(M24_DTHDAT)) %>%
+  slice(1) %>%
+  ungroup() %>%
+  # Remove display-only copies from the final constructed dataset
+  select(-M24_DTHDAT_REPORTED, -M24_DTHTIM_REPORTED)
 
 #*****************************************************************************
 #* Generate dataset with core infant variables (IDs, DOB, US date, BOE, Birth outcome (MNH09))

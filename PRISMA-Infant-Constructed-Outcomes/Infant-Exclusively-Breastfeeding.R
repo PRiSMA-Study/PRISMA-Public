@@ -1,9 +1,10 @@
 #*****************************************************************************
-#* PRISMA Supplemental EBF Outcome 
+#* PRISMA EBF Outcome
 #* Drafted: 23 October 2025, Precious Williams `williams_pj@gwu.edu`
-#* Last updated: 23 October 2025
-
-# 
+#* Last updated: 08 December 2026
+#* Updates:
+#* - Corrected an error in the cumulative EBF calculation.
+#* - Incorporated MNH11 birth feeding information into EBF outcome construction.
 #*****************************************************************************
 # *****************************************************************************
 # 1. Clear Environment ----
@@ -34,7 +35,7 @@ library(openxlsx)
 UploadDate <- "2026-09-18"
 #Prevdate <- "2025-11-28"
 # Define main directory and file paths
-path_to_data <- paste0("data/raw/", UploadDate)
+path_to_data <- paste0("~/Analysis/Merged_data/", UploadDate)
 # Create the directory if it doesn't exist
 if (!file.exists(path_to_data)) {
   dir.create(path_to_data, recursive = TRUE)
@@ -44,16 +45,16 @@ path_to_stacked <- paste0("Z:/Stacked Data/", UploadDate)
 path_to_tnt <- paste0("Z:/Constructed Data/", UploadDate)
 
 # Define the path
-# path_to_save <- paste0("~/data/raw/", UploadDate, "/")
-path_to_queries <- paste0("queries/", UploadDate)
+path_to_save <- paste0("~/Analysis/Infant-Constructed-Variables/data/", UploadDate, "/")
+path_to_queries <- paste0("~/Analysis/Infant-Constructed-Variables/queries/", UploadDate, "/")
 
 # Expand the path (in case of ~)
 path_to_save <- path.expand(path_to_save)
 path_to_queries <- path.expand(path_to_queries)
 dir.create(path_to_queries, recursive = TRUE, showWarnings = FALSE)
 # Create the directory if it doesn't exist
-if (!file.exists(path_to_queries)) {
-  dir.create(path_to_queries, recursive = TRUE)
+if (!file.exists(path_to_save)) {
+  dir.create(path_to_save, recursive = TRUE)
 }
 
 
@@ -136,7 +137,7 @@ clean_date <- function(x, min_year = 2018) {
 # Conditional loads (prefer .rda, else read raw + save .rda)
 #INF_OUTCOMES
 if (file.exists(file.path(path_to_data, "INF_OUTCOMES.rda"))) {
-  load(file.path(path_to_data, "INF_OUTCOMES.rda"))   # loads: mat_outcomes
+  load(file.path(path_to_data, "INF_OUTCOMES.rda"))   # loads: mat_endpoints
 } else {
   inf_outcomes <- read.csv(file.path(path_to_tnt, "INF_OUTCOMES.csv"))
   save(inf_outcomes, file = file.path(path_to_data, "INF_OUTCOMES.rda"))
@@ -301,31 +302,26 @@ inf_expected_visits <- enrolled_livebirths %>%
     by = id_vars
   ) %>%
   mutate(
-    # Calculate the infant's current age in days
-    AGE_TODAY = as.numeric(as.Date(UploadDate) - as.Date(DOB)),
-    
-    # Determine expected visits based on current age and end of follow-up.
-    # A visit is expected once the infant enters the visit window,
-    # provided death or early close-out did not occur before that window.
+    # Infants are not expected to have a visit if follow-up
+    # ended before the start of the corresponding visit window
     EXPECTED_BIRTH = 1,
-    
-    EXPECTED_PNC0 = if_else(
-      AGE_TODAY >= 3 & (is.na(AGE_END_FOLLOWUP) | AGE_END_FOLLOWUP >= 3), 1, 0
+    EXPECTED_PNC0  = if_else(
+      is.na(AGE_END_FOLLOWUP) | AGE_END_FOLLOWUP >= 3, 1, 0
     ),
-    EXPECTED_PNC1 = if_else(
-      AGE_TODAY >= 7 & (is.na(AGE_END_FOLLOWUP) | AGE_END_FOLLOWUP >= 7), 1, 0
+    EXPECTED_PNC1  = if_else(
+      is.na(AGE_END_FOLLOWUP) | AGE_END_FOLLOWUP >= 7, 1, 0
     ),
-    EXPECTED_PNC4 = if_else(
-      AGE_TODAY >= 28 & (is.na(AGE_END_FOLLOWUP) | AGE_END_FOLLOWUP >= 28), 1, 0
+    EXPECTED_PNC4  = if_else(
+      is.na(AGE_END_FOLLOWUP) | AGE_END_FOLLOWUP >= 28, 1, 0
     ),
-    EXPECTED_PNC6 = if_else(
-      AGE_TODAY >= 42 & (is.na(AGE_END_FOLLOWUP) | AGE_END_FOLLOWUP >= 42), 1, 0
+    EXPECTED_PNC6  = if_else(
+      is.na(AGE_END_FOLLOWUP) | AGE_END_FOLLOWUP >= 42, 1, 0
     ),
     EXPECTED_PNC26 = if_else(
-      AGE_TODAY >= 182 & (is.na(AGE_END_FOLLOWUP) | AGE_END_FOLLOWUP >= 182), 1, 0
+      is.na(AGE_END_FOLLOWUP) | AGE_END_FOLLOWUP >= 182, 1, 0
     ),
     EXPECTED_PNC52 = if_else(
-      AGE_TODAY >= 279 & (is.na(AGE_END_FOLLOWUP) | AGE_END_FOLLOWUP >= 279), 1, 0
+      is.na(AGE_END_FOLLOWUP) | AGE_END_FOLLOWUP >= 279, 1, 0
     )
   )
 
@@ -1003,7 +999,7 @@ mat_ebf <- bind_rows(
 ) %>%
   #we want to filter where mnh13 == 6 and is missing EBF information
   #this is because we just added the mnh11 equivalent and want to avoid duplicates
-  filter (!(SOURCE_FORM == "MNH13" & TYPE_VISIT == 6 & !(EBF_AT_AGE %in% c(1,2)))) %>%
+  filter (!(SOURCE_FORM == "MNH13" & TYPE_VISIT == 6 & !(EBF_AT_AGE %in% c(1,0)))) %>%
   arrange(SITE, MOMID, PREGID, INFANTID, TYPE_VISIT, VISIT_DATE) 
 
 # Confirm that only one source contributes birth feeding information per infant
