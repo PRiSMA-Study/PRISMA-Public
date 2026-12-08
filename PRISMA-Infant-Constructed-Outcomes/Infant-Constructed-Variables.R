@@ -1904,7 +1904,6 @@ library(lubridate)
 library(purrr)
 library(stringr)
 
-# Hyperbilirubinemia constructed outcomes ----
 
 ## Relevant vectors ----
 keys <- c("SITE", "MOMID", "PREGID", "INFANTID")
@@ -1952,7 +1951,7 @@ assign_pnc_window <- function(age_days) {
     age_days >= 3 & age_days <= 5 ~ "PNC0",
     age_days >= 7 & age_days <= 14 ~ "PNC1",
     age_days >= 28 & age_days <= 35 ~ "PNC4",
-    age_days >= 42 & age_days <= 104 ~ "PNC6",
+    age_days >= 42 & age_days <= 90 ~ "PNC6",
     age_days >= 182 & age_days <= 279 ~ "PNC26",
     age_days >= 364 & age_days <= 454 ~ "PNC52",
     !is.na(age_days) ~ "INBETWEEN",
